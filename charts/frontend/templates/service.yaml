@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "skyvern-frontend.fullname" . }}
+  labels:
+    {{- include "skyvern-frontend.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.httpPort }}
+      targetPort: {{ .Values.service.httpPort }}
+    - name: artifact
+      port: {{ .Values.service.artifactPort }}
+      targetPort: {{ .Values.service.artifactPort }}
+  selector:
+    {{- include "skyvern-frontend.selectorLabels" . | nindent 4 }}

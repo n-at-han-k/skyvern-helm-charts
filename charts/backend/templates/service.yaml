@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "skyvern-backend.fullname" . }}
+  labels:
+    {{- include "skyvern-backend.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.httpPort }}
+      targetPort: {{ .Values.service.httpPort }}
+    - name: cdp
+      port: {{ .Values.service.cdpPort }}
+      targetPort: {{ .Values.service.cdpPort }}
+  selector:
+    {{- include "skyvern-backend.selectorLabels" . | nindent 4 }}

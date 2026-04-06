@@ -1,0 +1,43 @@
+# -- Number of frontend replicas
+replicaCount: 1
+
+image:
+  # -- Container image repository
+  repository: public.ecr.aws/skyvern/skyvern-ui
+  # -- Image pull policy
+  pullPolicy: IfNotPresent
+  # -- Image tag (defaults to appVersion)
+  tag: ""
+
+# -- Override the full name of resources
+fullnameOverride: ""
+# -- Override the chart name
+nameOverride: ""
+
+service:
+  # -- Service type (ClusterIP | LoadBalancer)
+  type: ClusterIP
+  # -- HTTP UI port
+  httpPort: 8080
+  # -- Artifact server port
+  artifactPort: 9090
+
+# -- Frontend environment variables stored in a Secret
+env:
+  VITE_API_BASE_URL: http://skyvern.example.com/api/v1
+  VITE_ARTIFACT_API_BASE_URL: http://skyvern.example.com/artifacts
+  VITE_WSS_BASE_URL: ws://skyvern.example.com/api/v1
+  VITE_SKYVERN_API_KEY: ""
+  VITE_ENABLE_LOG_ARTIFACTS: "false"
+  VITE_ENABLE_CODE_BLOCK: "true"
+
+# -- Volume configuration for data directories
+volumes:
+  # -- Use hostPath volumes (set to false to use emptyDir)
+  useHostPath: true
+  artifacts: /data/artifacts
+  videos: /data/videos
+  har: /data/har
+  streamlit: /app/.streamlit
+
+resources: {}

@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "skyvern-backend.fullname" . }}
+  labels:
+    {{- include "skyvern-backend.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "skyvern-backend.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "skyvern-backend.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: skyvern-backend
+          image: {{ include "skyvern-backend.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.httpPort }}
+              name: http
+            - containerPort: {{ .Values.service.cdpPort }}
+              name: cdp
+          envFrom:
+            - secretRef:
+                name: {{ include "skyvern-backend.fullname" . }}-env
+          volumeMounts:
+            - name: artifacts
+              mountPath: /data/artifacts
+            - name: videos
+              mountPath: /data/videos
+            - name: har
+              mountPath: /data/har
+            - name: log
+              mountPath: /data/log
+            - name: streamlit
+              mountPath: /app/.streamlit
+          {{- if .Values.readinessProbe.enabled }}
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/app/.streamlit/secrets.toml"]
+            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        {{- if .Values.volumes.useHostPath }}
+        - name: artifacts
+          hostPath:
+            path: {{ .Values.volumes.artifacts }}
+            type: DirectoryOrCreate
+        - name: videos
+          hostPath:
+            path: {{ .Values.volumes.videos }}
+            type: DirectoryOrCreate
+        - name: har
+          hostPath:
+            path: {{ .Values.volumes.har }}
+            type: DirectoryOrCreate
+        - name: log
+          hostPath:
+            path: {{ .Values.volumes.log }}
+            type: DirectoryOrCreate
+        - name: streamlit
+          hostPath:
+            path: {{ .Values.volumes.streamlit }}
+            type: DirectoryOrCreate
+        {{- else }}
+        - name: artifacts
+          emptyDir: {}
+        - name: videos
+          emptyDir: {}
+        - name: har
+          emptyDir: {}
+        - name: log
+          emptyDir: {}
+        - name: streamlit
+          emptyDir: {}
+        {{- end }}

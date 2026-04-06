@@ -1,0 +1,10 @@
+apiVersion: v2
+name: skyvern-backend
+description: Helm chart for the Skyvern backend (API server + browser automation)
+type: application
+version: 0.1.0
+appVersion: "latest"
+maintainers:
+  - name: n-at-han-k
+sources:
+  - https://github.com/Skyvern-AI/skyvern

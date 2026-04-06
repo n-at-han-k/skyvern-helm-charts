@@ -1,0 +1,10 @@
+apiVersion: v2
+name: skyvern-frontend
+description: Helm chart for the Skyvern frontend (UI + artifact server)
+type: application
+version: 0.1.0
+appVersion: "latest"
+maintainers:
+  - name: n-at-han-k
+sources:
+  - https://github.com/Skyvern-AI/skyvern

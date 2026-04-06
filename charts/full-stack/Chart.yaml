@@ -1,0 +1,17 @@
+apiVersion: v2
+name: skyvern
+description: Full-stack Helm chart for Skyvern (backend + frontend + PostgreSQL + Ingress)
+type: application
+version: 0.1.0
+appVersion: "latest"
+maintainers:
+  - name: n-at-han-k
+sources:
+  - https://github.com/Skyvern-AI/skyvern
+dependencies:
+  - name: skyvern-backend
+    version: "0.1.0"
+    repository: "file://../backend"
+  - name: skyvern-frontend
+    version: "0.1.0"
+    repository: "file://../frontend"

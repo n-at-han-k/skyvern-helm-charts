@@ -1,0 +1,4 @@
+upstream/
+charts/full-stack/charts/
+charts/full-stack/Chart.lock
+*.tgz

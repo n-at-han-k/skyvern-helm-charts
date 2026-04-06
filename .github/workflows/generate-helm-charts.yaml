@@ -1,0 +1,144 @@
+name: Generate Helm Charts from Skyvern K8s Manifests
+
+on:
+  workflow_dispatch:
+    inputs:
+      skyvern_ref:
+        description: "Git ref (branch / tag / SHA) of Skyvern-AI/skyvern to pull manifests from"
+        required: false
+        default: "main"
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Clone Skyvern kubernetes-deployment directory
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/Skyvern-AI/skyvern.git /tmp/skyvern
+          cd /tmp/skyvern
+          git sparse-checkout set kubernetes-deployment
+          git checkout ${{ github.event.inputs.skyvern_ref || 'main' }}
+
+      - name: Copy upstream manifests into workspace
+        run: |
+          mkdir -p upstream
+          cp -r /tmp/skyvern/kubernetes-deployment/* upstream/
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.0
+
+      # --------------------------------------------------------
+      # Backend chart
+      # --------------------------------------------------------
+      - name: Build charts/backend from upstream manifests
+        run: |
+          echo "--- Extracting backend env vars from upstream secrets ---"
+          # Parse upstream backend-secrets.yaml stringData into values-patch
+          python3 - <<'PYEOF'
+          import yaml, json, sys, os
+
+          secrets_path = "upstream/backend/backend-secrets.yaml"
+          values_path  = "charts/backend/values.yaml"
+
+          with open(secrets_path) as f:
+              secrets = yaml.safe_load(f)
+          new_env = secrets.get("stringData", {})
+
+          with open(values_path) as f:
+              values = yaml.safe_load(f)
+          values["env"] = new_env
+
+          with open(values_path, "w") as f:
+              yaml.dump(values, f, default_flow_style=False, sort_keys=False)
+
+          print(f"Patched {values_path} with {len(new_env)} env vars")
+          PYEOF
+
+      - name: Lint backend chart
+        run: helm lint charts/backend
+
+      # --------------------------------------------------------
+      # Frontend chart
+      # --------------------------------------------------------
+      - name: Build charts/frontend from upstream manifests
+        run: |
+          echo "--- Extracting frontend env vars from upstream secrets ---"
+          python3 - <<'PYEOF'
+          import yaml, json, sys, os
+
+          secrets_path = "upstream/frontend/frontend-secrets.yaml"
+          values_path  = "charts/frontend/values.yaml"
+
+          with open(secrets_path) as f:
+              secrets = yaml.safe_load(f)
+          new_env = secrets.get("stringData", {})
+
+          with open(values_path) as f:
+              values = yaml.safe_load(f)
+          values["env"] = new_env
+
+          with open(values_path, "w") as f:
+              yaml.dump(values, f, default_flow_style=False, sort_keys=False)
+
+          print(f"Patched {values_path} with {len(new_env)} env vars")
+          PYEOF
+
+      - name: Lint frontend chart
+        run: helm lint charts/frontend
+
+      # --------------------------------------------------------
+      # Full-stack chart (depends on backend + frontend)
+      # --------------------------------------------------------
+      - name: Build charts/full-stack from upstream manifests
+        run: |
+          echo "--- Extracting postgres env vars from upstream secrets ---"
+          python3 - <<'PYEOF'
+          import yaml, sys
+
+          secrets_path = "upstream/postgres/postgres-secrets.yaml"
+          values_path  = "charts/full-stack/values.yaml"
+
+          with open(secrets_path) as f:
+              secrets = yaml.safe_load(f)
+          new_env = secrets.get("stringData", {})
+
+          with open(values_path) as f:
+              values = yaml.safe_load(f)
+          values["postgres"]["env"] = new_env
+
+          with open(values_path, "w") as f:
+              yaml.dump(values, f, default_flow_style=False, sort_keys=False)
+
+          print(f"Patched {values_path} with {len(new_env)} postgres env vars")
+          PYEOF
+
+      - name: Update full-stack chart dependencies
+        run: helm dependency update charts/full-stack
+
+      - name: Lint full-stack chart
+        run: helm lint charts/full-stack
+
+      # --------------------------------------------------------
+      # Commit results
+      # --------------------------------------------------------
+      - name: Commit updated charts
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          SKYVERN_REF=${{ github.event.inputs.skyvern_ref || 'main' }}
+          git add charts/
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: regenerate helm charts from skyvern@${SKYVERN_REF}"
+            git push
+          fi

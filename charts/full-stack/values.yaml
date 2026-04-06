@@ -1,0 +1,52 @@
+# -------------------------------------------------------
+# Sub-chart overrides
+# -------------------------------------------------------
+skyvern-backend:
+  replicaCount: 1
+  env:
+    DATABASE_STRING: postgresql+psycopg://skyvern:skyvern@{{ .Release.Name }}-postgres/skyvern
+
+skyvern-frontend:
+  replicaCount: 1
+
+# -------------------------------------------------------
+# PostgreSQL (deployed directly by this chart)
+# -------------------------------------------------------
+postgres:
+  image:
+    repository: postgres
+    tag: "14-alpine"
+    pullPolicy: IfNotPresent
+  env:
+    PGDATA: /var/lib/postgresql/data/pgdata
+    POSTGRES_USER: skyvern
+    POSTGRES_PASSWORD: skyvern
+    POSTGRES_DB: skyvern
+  service:
+    type: ClusterIP
+    port: 5432
+  storage:
+    size: 5Gi
+    accessMode: ReadWriteOnce
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 5
+  resources: {}
+
+# -------------------------------------------------------
+# Ingress
+# -------------------------------------------------------
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+  host: skyvern.example.com
+  tls: []
+  #  - hosts:
+  #      - skyvern.example.com
+  #    secretName: skyvern-tls

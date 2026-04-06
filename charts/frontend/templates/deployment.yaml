@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "skyvern-frontend.fullname" . }}
+  labels:
+    {{- include "skyvern-frontend.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "skyvern-frontend.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "skyvern-frontend.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: skyvern-frontend
+          image: {{ include "skyvern-frontend.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.httpPort }}
+              name: http
+            - containerPort: {{ .Values.service.artifactPort }}
+              name: artifact
+          envFrom:
+            - secretRef:
+                name: {{ include "skyvern-frontend.fullname" . }}-env
+          volumeMounts:
+            - name: artifacts
+              mountPath: /data/artifacts
+            - name: videos
+              mountPath: /data/videos
+            - name: har
+              mountPath: /data/har
+            - name: streamlit
+              mountPath: /app/.streamlit
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        {{- if .Values.volumes.useHostPath }}
+        - name: artifacts
+          hostPath:
+            path: {{ .Values.volumes.artifacts }}
+            type: DirectoryOrCreate
+        - name: videos
+          hostPath:
+            path: {{ .Values.volumes.videos }}
+            type: DirectoryOrCreate
+        - name: har
+          hostPath:
+            path: {{ .Values.volumes.har }}
+            type: DirectoryOrCreate
+        - name: streamlit
+          hostPath:
+            path: {{ .Values.volumes.streamlit }}
+            type: DirectoryOrCreate
+        {{- else }}
+        - name: artifacts
+          emptyDir: {}
+        - name: videos
+          emptyDir: {}
+        - name: har
+          emptyDir: {}
+        - name: streamlit
+          emptyDir: {}
+        {{- end }}
